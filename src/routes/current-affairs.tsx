@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Calendar, MessageSquareText } from "lucide-react";
-import { CURRENT_AFFAIRS } from "@/lib/exam-data";
+import { CURRENT_AFFAIRS, pickLang } from "@/lib/exam-data";
 import { useApp } from "@/lib/app-context";
 import { Button } from "@/components/ui/button";
 
@@ -24,17 +24,20 @@ function CurrentAffairsPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-        {lang === "hi" ? "Aaj ka Current Affairs" : "Today's Current Affairs"}
+        {pickLang(lang, "Aaj ka Current Affairs", "Today's Current Affairs", "आजच्या चालू घडामोडी")}
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        {lang === "hi"
-          ? "Exam-focused daily current affairs points UPSC, MPSC, SSC aur Railway ke liye."
-          : "Exam-focused daily current affairs briefs for UPSC, MPSC, SSC, and Railways."}
+        {pickLang(
+          lang,
+          "Exam-focused daily current affairs points UPSC, MPSC, SSC aur Railway ke liye.",
+          "Exam-focused daily current affairs briefs for UPSC, MPSC, SSC, and Railways.",
+          "UPSC, MPSC, SSC, रेल्वे आणि पोलीस भरतीसाठी रोजच्या महत्त्वाच्या चालू घडामोडी."
+        )}
       </p>
 
       <div className="mt-6 space-y-4">
         {CURRENT_AFFAIRS.map((item) => {
-          const points = lang === "hi" ? item.pointsHi : item.pointsEn;
+          const points = pickLang(lang, item.pointsHi, item.pointsEn, item.pointsMr);
           return (
             <article key={item.id} className="rounded-2xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -46,7 +49,7 @@ function CurrentAffairsPage() {
                 </span>
               </div>
               <h2 className="mt-3 text-lg font-bold text-foreground">
-                {lang === "hi" ? item.titleHi : item.titleEn}
+                {pickLang(lang, item.titleHi, item.titleEn, item.titleMr)}
               </h2>
               <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
                 {points.map((pt, i) => (
@@ -57,7 +60,7 @@ function CurrentAffairsPage() {
                 <Link to="/chat">
                   <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
                     <MessageSquareText className="h-3.5 w-3.5 text-primary" />
-                    {lang === "hi" ? "AI Teacher se Detail Samjhein" : "Ask AI Teacher for 3 MCQs"}
+                    {pickLang(lang, "AI Teacher se Detail Samjhein", "Ask AI Teacher for 3 MCQs", "AI शिक्षकांकडून सविस्तर समजा")}
                   </Button>
                 </Link>
               </div>

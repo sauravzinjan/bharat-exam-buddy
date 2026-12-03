@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, BookOpenCheck, MessageSquareText, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { readLocalAttempts, useApp, type LocalExamAttempt } from "@/lib/app-context";
+import { pickLang } from "@/lib/exam-data";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/progress")({
@@ -91,29 +92,32 @@ function ProgressPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-        {lang === "hi" ? "Student Progress Dashboard" : "Student Progress Dashboard"}
+        {pickLang(lang, "Student Progress Dashboard", "Student Progress Dashboard", "विद्यार्थी प्रगती डॅशबोर्ड")}
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        {lang === "hi"
-          ? "Aapke full papers, quizzes, average score aur kamzor subjects ka poora hisab."
-          : "Track your mock papers, quick quizzes, average score, and weak subjects."}
+        {pickLang(
+          lang,
+          "Aapke full papers, quizzes, average score aur kamzor subjects ka poora hisab.",
+          "Track your mock papers, quick quizzes, average score, and weak subjects.",
+          "तुमचे फुल पेपर, क्विझ, सरासरी गुण आणि कमकुवत विषयांचा संपूर्ण तपशील."
+        )}
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">{lang === "hi" ? "Full Mock Papers" : "Full Mock Papers"}</p>
+          <p className="text-xs text-muted-foreground">{pickLang(lang, "Full Mock Papers", "Full Mock Papers", "फुल मॉक पेपर")}</p>
           <p className="mt-1 text-2xl font-bold text-primary">{stats.fullMocks}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">{lang === "hi" ? "Quick Quizzes" : "Quick Quizzes"}</p>
+          <p className="text-xs text-muted-foreground">{pickLang(lang, "Quick Quizzes", "Quick Quizzes", "क्विक क्विझ")}</p>
           <p className="mt-1 text-2xl font-bold text-primary">{stats.quizzes}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">{lang === "hi" ? "Average Score" : "Average Score"}</p>
+          <p className="text-xs text-muted-foreground">{pickLang(lang, "Average Score", "Average Score", "सरासरी गुण")}</p>
           <p className="mt-1 text-2xl font-bold text-foreground">{stats.avgPct}%</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">{lang === "hi" ? "Sabse Kamzor Subject" : "Weakest Subject"}</p>
+          <p className="text-xs text-muted-foreground">{pickLang(lang, "Sabse Kamzor Subject", "Weakest Subject", "कमकुवत विषय")}</p>
           <p className="mt-1 text-lg font-bold text-destructive">{stats.subjects[0]?.name ?? "—"}</p>
         </div>
       </div>

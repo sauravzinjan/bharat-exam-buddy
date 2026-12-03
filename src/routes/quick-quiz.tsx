@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
-import { calculateExamResult, EXAM_PATTERNS, SAMPLE_QUESTIONS } from "@/lib/exam-data";
+import { calculateExamResult, EXAM_PATTERNS, pickLang, SAMPLE_QUESTIONS } from "@/lib/exam-data";
 import { useApp } from "@/lib/app-context";
 import { Button } from "@/components/ui/button";
 
@@ -28,7 +28,7 @@ function QuickQuizPage() {
 
   const q = quizQuestions[idx]!;
   const chosen = answers[q.id];
-  const opts = lang === "hi" ? q.optionsHi : q.optionsEn;
+  const opts = pickLang(lang, q.optionsHi, q.optionsEn, q.optionsMr);
 
   function handleFinish() {
     const pattern = EXAM_PATTERNS[0]!;
@@ -56,13 +56,18 @@ function QuickQuizPage() {
       <div className="mx-auto max-w-xl px-4 py-10 text-center">
         <div className="rounded-2xl border border-border bg-card p-6">
           <h1 className="text-2xl font-bold text-foreground">
-            {lang === "hi" ? "Quick Quiz Poora Hua!" : "Quick Quiz Complete!"}
+            {pickLang(lang, "Quick Quiz Poora Hua!", "Quick Quiz Complete!", "क्विक क्विझ पूर्ण झाले!")}
           </h1>
           <p className="mt-3 text-4xl font-bold text-primary">
             {correct} / {quizQuestions.length}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {lang === "hi" ? "Aapka score Progress Dashboard mein save ho gaya hai." : "Your score has been saved to your Progress Dashboard."}
+            {pickLang(
+              lang,
+              "Aapka score Progress Dashboard mein save ho gaya hai.",
+              "Your score has been saved to your Progress Dashboard.",
+              "तुमचे गुण प्रगती डॅशबोर्डमध्ये सेव्ह झाले आहेत."
+            )}
           </p>
           <Button
             className="mt-6 gap-1.5"
@@ -73,7 +78,7 @@ function QuickQuizPage() {
             }}
           >
             <RotateCcw className="h-4 w-4" />
-            {lang === "hi" ? "Dobara Khelein" : "Play Again"}
+            {pickLang(lang, "Dobara Khelein", "Play Again", "पुन्हा खेळा")}
           </Button>
         </div>
       </div>
@@ -92,7 +97,7 @@ function QuickQuizPage() {
       <div className="mt-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-primary">{q.subject}</span>
         <h1 className="mt-3 text-base font-bold text-foreground sm:text-lg">
-          {lang === "hi" ? q.questionHi : q.questionEn}
+          {pickLang(lang, q.questionHi, q.questionEn, q.questionMr)}
         </h1>
 
         <div className="mt-4 space-y-2.5">
@@ -126,19 +131,19 @@ function QuickQuizPage() {
 
         {chosen !== undefined && (
           <div className="mt-4 rounded-xl bg-secondary/50 p-3.5 text-xs leading-relaxed text-foreground sm:text-sm">
-            <span className="font-semibold text-primary">{lang === "hi" ? "Samajh: " : "Explanation: "}</span>
-            {lang === "hi" ? q.explanationHi : q.explanationEn}
+            <span className="font-semibold text-primary">{pickLang(lang, "Samajh: ", "Explanation: ", "स्पष्टीकरण: ")}</span>
+            {pickLang(lang, q.explanationHi, q.explanationEn, q.explanationMr)}
           </div>
         )}
 
         <div className="mt-5 flex justify-end">
           {idx < quizQuestions.length - 1 ? (
             <Button disabled={chosen === undefined} onClick={() => setIdx((i) => i + 1)}>
-              {lang === "hi" ? "Agla Sawaal" : "Next Question"}
+              {pickLang(lang, "Agla Sawaal", "Next Question", "पुढील प्रश्न")}
             </Button>
           ) : (
             <Button disabled={chosen === undefined} onClick={handleFinish}>
-              {lang === "hi" ? "Result Dekhein" : "See Result"}
+              {pickLang(lang, "Result Dekhein", "See Result", "निकाल पहा")}
             </Button>
           )}
         </div>

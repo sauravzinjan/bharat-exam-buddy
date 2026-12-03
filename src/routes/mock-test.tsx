@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import {
   calculateExamResult,
   EXAM_PATTERNS,
+  pickLang,
   SAMPLE_QUESTIONS,
   type ExamPattern,
   type ExamQuestion,
@@ -109,16 +110,22 @@ function MockTestPage() {
       const res = await generatePaper({ data: { examCode: pattern.code, count: 10 } });
       if (!res.questions.length) throw new Error("Empty paper");
       toast.success(
-        lang === "hi"
-          ? `${pattern.name} ke liye naya AI PYQ paper taiyar hai!`
-          : `Fresh AI PYQ paper ready for ${pattern.name}!`
+        pickLang(
+          lang,
+          `${pattern.name} ke liye naya AI PYQ paper taiyar hai!`,
+          `Fresh AI PYQ paper ready for ${pattern.name}!`,
+          `${pattern.nameMr} साठी नवीन AI PYQ पेपर तयार आहे!`
+        )
       );
       startExam(res.questions);
     } catch {
       toast.error(
-        lang === "hi"
-          ? "AI paper banane mein samasya aayi. Demo PYQ paper se shuru kar rahe hain."
-          : "Could not generate AI paper right now. Starting with sample PYQs."
+        pickLang(
+          lang,
+          "AI paper banane mein samasya aayi. Demo PYQ paper se shuru kar rahe hain.",
+          "Could not generate AI paper right now. Starting with sample PYQs.",
+          "AI पेपर तयार करताना अडचण आली. डेमो PYQ पेपरने सुरुवात करत आहोत."
+        )
       );
       startExam(SAMPLE_QUESTIONS);
     } finally {
@@ -150,12 +157,15 @@ function MockTestPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
         <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-          {lang === "hi" ? "Full-Length PYQ Mock Paper (CBT)" : "Full-Length PYQ Mock Paper (CBT)"}
+          {pickLang(lang, "Full-Length PYQ Mock Paper (CBT)", "Full-Length PYQ Mock Paper (CBT)", "फुल-लेन्थ PYQ मॉक पेपर (CBT)")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {lang === "hi"
-            ? "Apna sarkari exam chunein—exact marks, countdown timer aur negative marking ke saath."
-            : "Pick your target exam with exact marks, live timer, and negative marking."}
+          {pickLang(
+            lang,
+            "Apna sarkari exam chunein—exact marks, countdown timer aur negative marking ke saath.",
+            "Pick your target exam with exact marks, live timer, and negative marking.",
+            "तुमची सरकारी परीक्षा निवडा—अचूक गुण, लाइव्ह टायमर आणि निगेटिव्ह मार्किंगसह."
+          )}
         </p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -175,12 +185,12 @@ function MockTestPage() {
                 <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                   {ex.tag}
                 </span>
-                <h2 className="mt-2 text-base font-bold text-foreground">{ex.name}</h2>
+                <h2 className="mt-2 text-base font-bold text-foreground">{pickLang(lang, ex.nameHi, ex.name, ex.nameMr)}</h2>
                 <div className="mt-3 grid grid-cols-2 gap-y-1 text-xs text-muted-foreground">
                   <span>{ex.totalQuestions} Qs • {ex.maxMarks} Marks</span>
                   <span>{ex.durationMinutes} Min</span>
                   <span className="col-span-2 font-medium text-foreground">
-                    {lang === "hi" ? `Negative: ${ex.negativeLabelHi}` : `Negative: ${ex.negativeLabel}`}
+                    {pickLang(lang, `Negative: ${ex.negativeLabelHi}`, `Negative: ${ex.negativeLabel}`, `निगेटिव्ह: ${ex.negativeLabelMr}`)}
                   </span>
                 </div>
               </button>
@@ -190,23 +200,23 @@ function MockTestPage() {
 
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-base font-bold text-foreground">{pattern.name}</h3>
+            <h3 className="text-base font-bold text-foreground">{pickLang(lang, pattern.nameHi, pattern.name, pattern.nameMr)}</h3>
             <p className="text-xs text-muted-foreground">
-              {pattern.totalQuestions} {lang === "hi" ? "Sawaal" : "Questions"} • {pattern.maxMarks}{" "}
-              {lang === "hi" ? "Marks" : "Marks"} • {pattern.durationMinutes} {lang === "hi" ? "Min" : "Min"} •{" "}
-              {lang === "hi" ? pattern.negativeLabelHi : pattern.negativeLabel}
+              {pattern.totalQuestions} {pickLang(lang, "Sawaal", "Questions", "प्रश्न")} • {pattern.maxMarks}{" "}
+              {pickLang(lang, "Marks", "Marks", "गुण")} • {pattern.durationMinutes} {pickLang(lang, "Min", "Min", "मिनिटे")} •{" "}
+              {pickLang(lang, pattern.negativeLabelHi, pattern.negativeLabel, pattern.negativeLabelMr)}
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Button variant="outline" onClick={() => startExam(SAMPLE_QUESTIONS)} disabled={generating} className="gap-1.5">
               <Play className="h-4 w-4" />
-              {lang === "hi" ? "Instant Demo Paper (8 PYQs)" : "Instant Demo Paper (8 PYQs)"}
+              {pickLang(lang, "Instant Demo Paper (8 PYQs)", "Instant Demo Paper (8 PYQs)", "तात्काळ डेमो पेपर (8 PYQs)")}
             </Button>
             <Button onClick={handleStartAiPaper} disabled={generating} className="gap-1.5 font-semibold">
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
               {generating
-                ? lang === "hi" ? "AI Paper Ban Raha Hai..." : "Generating AI Paper..."
-                : lang === "hi" ? "AI se Naya PYQ Paper Banayein" : "Generate AI PYQ Paper"}
+                ? pickLang(lang, "AI Paper Ban Raha Hai...", "Generating AI Paper...", "AI पेपर तयार होत आहे...")
+                : pickLang(lang, "AI se Naya PYQ Paper Banayein", "Generate AI PYQ Paper", "AI ने नवीन PYQ पेपर तयार करा")}
             </Button>
           </div>
         </div>
@@ -268,7 +278,7 @@ function MockTestPage() {
           {questions.map((q, idx) => {
             const chosen = answers[q.id];
             const isCorrect = chosen === q.correctIndex;
-            const opts = lang === "hi" ? q.optionsHi : q.optionsEn;
+            const opts = pickLang(lang, q.optionsHi, q.optionsEn, q.optionsMr);
             return (
               <div key={q.id} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -290,7 +300,7 @@ function MockTestPage() {
                   )}
                 </div>
                 <p className="mt-2 text-sm font-semibold text-foreground sm:text-base">
-                  {lang === "hi" ? q.questionHi : q.questionEn}
+                  {pickLang(lang, q.questionHi, q.questionEn, q.questionMr)}
                 </p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {opts.map((opt, oi) => {
@@ -313,8 +323,8 @@ function MockTestPage() {
                   })}
                 </div>
                 <div className="mt-3 rounded-xl bg-secondary/50 p-3 text-xs leading-relaxed text-foreground sm:text-sm">
-                  <span className="font-semibold text-primary">{lang === "hi" ? "Solution: " : "Explanation: "}</span>
-                  {lang === "hi" ? q.explanationHi : q.explanationEn}
+                  <span className="font-semibold text-primary">{pickLang(lang, "Solution: ", "Explanation: ", "स्पष्टीकरण: ")}</span>
+                  {pickLang(lang, q.explanationHi, q.explanationEn, q.explanationMr)}
                 </div>
               </div>
             );
@@ -325,7 +335,7 @@ function MockTestPage() {
   }
 
   const currentQ = questions[currentIdx]!;
-  const currentOpts = lang === "hi" ? currentQ.optionsHi : currentQ.optionsEn;
+  const currentOpts = pickLang(lang, currentQ.optionsHi, currentQ.optionsEn, currentQ.optionsMr);
   const answeredCount = Object.keys(answers).length;
   const markedCount = Object.values(marked).filter(Boolean).length;
 
@@ -365,7 +375,7 @@ function MockTestPage() {
           </div>
 
           <h2 className="mt-4 text-base font-semibold leading-relaxed text-foreground sm:text-lg">
-            {currentIdx + 1}. {lang === "hi" ? currentQ.questionHi : currentQ.questionEn}
+            {currentIdx + 1}. {pickLang(lang, currentQ.questionHi, currentQ.questionEn, currentQ.questionMr)}
           </h2>
 
           <div className="mt-5 space-y-2.5">

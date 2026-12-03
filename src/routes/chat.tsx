@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  Camera,
   Check,
   Loader2,
   MessageSquarePlus,
@@ -15,8 +16,10 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { askExamTeacherFn } from "@/lib/ai.functions";
 import { useApp } from "@/lib/app-context";
+import { pickLang } from "@/lib/exam-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -46,6 +49,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  imageDataUrl?: string;
 }
 
 const SUBJECTS = ["General", "Polity", "History", "Geography", "Economy", "Science", "Current Affairs"] as const;
@@ -62,6 +66,12 @@ const STARTERS_EN = [
   "Explain Fundamental Rights (Articles 12-35) for UPSC/MPSC",
   "Key causes and leaders of the Revolt of 1857",
   "Difference between RBI Repo Rate and Reverse Repo Rate",
+];
+
+const STARTERS_MR = [
+  "मूलभूत हक्क (कलम 12-35) MPSC साठी सोप्या भाषेत समजावून सांगा",
+  "1857 च्या उठावाची मुख्य कारणे आणि नेते सांगा",
+  "RBI चा रेपो रेट आणि रिव्हर्स रेपो रेट यातील फरक काय?",
 ];
 
 function readGuestThreads(): ChatThread[] {
@@ -107,7 +117,9 @@ function ChatPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadThreads = useCallback(async () => {
     if (user?.id) {
@@ -158,7 +170,27 @@ function ChatPage() {
   const handleNewChat = () => {
     setActiveThreadId(null);
     setMessages([]);
+    setAttachedImage(null);
     setSidebarOpen(false);
+  };
+
+  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(pickLang(lang, "Kripya sirf photo (image) chunein.", "Please select an image file.", "कृपया फक्त फोटो निवडा."));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(pickLang(lang, "Photo 5MB se chhoti honi chahiye.", "Image must be under 5MB.", "फोटो 5MB पेक्षा लहान असावा."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setAttachedImage(reader.result);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleRenameSave = async (threadId: string) => {
@@ -197,12 +229,22 @@ function ChatPage() {
 
   const sendPrompt = async (promptText: string) => {
     const text = promptText.trim();
-    if (!text || sending) return;
+    const imageToSend = attachedImage;
+    if ((!text && !imageToSend) || sending) return;
+    const effectiveText =
+      text ||
+      pickLang(
+        lang,
+        "Is photo mein diye gaye sawaal ko step-by-step solve karke samjhao.",
+        "Please read the question in this photo and explain the solution step-by-step.",
+        "या फोटोमधील प्रश्न वाचून सोप्या भाषेत टप्प्याटप्प्याने सोडवून समजावून सांगा."
+      );
     setInput("");
+    setAttachedImage(null);
     setSending(true);
 
     let threadId = activeThreadId;
-    const title = text.length > 42 ? `${text.slice(0, 42)}…` : text;
+    const title = effectiveText.length > 42 ? `${effectiveText.slice(0, 42)}…` : effectiveText;
 
     if (!threadId) {
       if (user?.id) {
@@ -233,7 +275,12 @@ function ChatPage() {
       }
     }
 
-    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", content: text };
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: effectiveText,
+      ...(imageToSend ? { imageDataUrl: imageToSend } : {}),
+    };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
 
@@ -243,10 +290,13 @@ function ChatPage() {
           thread_id: threadId,
           user_id: user.id,
           role: "user",
-          content: text,
+          content: imageToSend ? `[Photo Doubt] ${effectiveText}` : effectiveText,
         });
       } else {
-        writeGuestMessages(threadId, nextHistory);
+        writeGuestMessages(
+          threadId,
+          nextHistory.map(({ imageDataUrl: _img, ...rest }) => rest)
+        );
       }
     }
 
@@ -256,12 +306,20 @@ function ChatPage() {
           messages: nextHistory.slice(-10).map((m) => ({ role: m.role, content: m.content })),
           lang,
           subject,
+          ...(imageToSend ? { imageDataUrl: imageToSend } : {}),
         },
       });
       const aiMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: "assistant",
-        content: res.reply || (lang === "hi" ? "Koi jawab nahi mila, dobara puchein." : "No reply received, please try again."),
+        content:
+          res.reply ||
+          pickLang(
+            lang,
+            "Koi jawab nahi mila, dobara puchein.",
+            "No reply received, please try again.",
+            "उत्तर मिळाले नाही, कृपया पुन्हा प्रयत्न करा."
+          ),
       };
       const updated = [...nextHistory, aiMsg];
       setMessages(updated);
@@ -279,7 +337,10 @@ function ChatPage() {
             .eq("id", threadId)
             .eq("user_id", user.id);
         } else {
-          writeGuestMessages(threadId, updated);
+          writeGuestMessages(
+            threadId,
+            updated.map(({ imageDataUrl: _img, ...rest }) => rest)
+          );
         }
       }
     } catch {
@@ -288,10 +349,12 @@ function ChatPage() {
         {
           id: `err-${Date.now()}`,
           role: "assistant",
-          content:
-            lang === "hi"
-              ? "Abhi AI Teacher se sampark nahi ho paya. Kripya thodi der baad dobara koshish karein."
-              : "Could not reach AI Teacher right now. Please try again in a moment.",
+          content: pickLang(
+            lang,
+            "Abhi AI Teacher se sampark nahi ho paya. Kripya thodi der baad dobara koshish karein.",
+            "Could not reach AI Teacher right now. Please try again in a moment.",
+            "सध्या AI शिक्षकांशी संपर्क होऊ शकला नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा."
+          ),
         },
       ]);
     } finally {
@@ -299,7 +362,7 @@ function ChatPage() {
     }
   };
 
-  const starters = lang === "hi" ? STARTERS_HI : STARTERS_EN;
+  const starters = pickLang(lang, STARTERS_HI, STARTERS_EN, STARTERS_MR);
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-7.5rem)] max-w-6xl overflow-hidden bg-background md:h-[calc(100dvh-4rem)]">
@@ -318,7 +381,7 @@ function ChatPage() {
         <div className="flex items-center justify-between border-b border-border p-3">
           <Button onClick={handleNewChat} className="flex-1 justify-start gap-2" size="sm">
             <MessageSquarePlus className="h-4 w-4" />
-            {lang === "hi" ? "New Chat" : "New Chat"}
+            {pickLang(lang, "New Chat", "New Chat", "नवीन चॅट")}
           </Button>
           <Button variant="ghost" size="icon" className="ml-1 md:hidden" onClick={() => setSidebarOpen(false)}>
             <X className="h-4 w-4" />
@@ -328,9 +391,12 @@ function ChatPage() {
         <div className="flex-1 overflow-y-auto p-2">
           {threads.length === 0 ? (
             <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-              {lang === "hi"
-                ? "Koi purani chat nahi hai. Naya sawaal puchkar shuru karein."
-                : "No saved chats yet. Ask your first doubt to start."}
+              {pickLang(
+                lang,
+                "Koi purani chat nahi hai. Naya sawaal puchkar shuru karein.",
+                "No saved chats yet. Ask your first doubt to start.",
+                "अजून जुन्या चॅट्स नाहीत. पहिली शंका विचारून सुरुवात करा."
+              )}
             </p>
           ) : (
             <div className="space-y-1">
@@ -403,9 +469,16 @@ function ChatPage() {
 
         {!user && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
-            <p>{lang === "hi" ? "Chats har device par save rakhne ke liye login karein." : "Sign in to sync your chats across devices."}</p>
+            <p>
+              {pickLang(
+                lang,
+                "Chats har device par save rakhne ke liye login karein.",
+                "Sign in to sync your chats across devices.",
+                "तुमच्या चॅट्स सर्व डिव्हाइसवर सेव्ह ठेवण्यासाठी लॉगिन करा."
+              )}
+            </p>
             <Link to="/auth" className="mt-1.5 inline-block font-semibold text-primary underline">
-              {lang === "hi" ? "Login / Sign up" : "Login / Sign up"}
+              {pickLang(lang, "Login / Sign up", "Login / Sign up", "लॉगिन / साइन अप")}
             </Link>
           </div>
         )}
@@ -419,7 +492,7 @@ function ChatPage() {
             </Button>
             <Sparkles className="h-4 w-4 text-primary" />
             <h1 className="text-sm font-bold text-foreground sm:text-base">
-              {lang === "hi" ? "AI Exam Teacher" : "AI Exam Teacher"}
+              {pickLang(lang, "AI Exam Teacher", "AI Exam Teacher", "AI परीक्षा शिक्षक")}
             </h1>
           </div>
           <div className="flex items-center gap-1 overflow-x-auto">
@@ -445,12 +518,15 @@ function ChatPage() {
             <div className="mx-auto max-w-xl py-8 text-center">
               <MessageSquareText className="mx-auto h-10 w-10 text-primary" />
               <h2 className="mt-3 text-lg font-bold text-foreground">
-                {lang === "hi" ? "Apna Exam Doubt Puchein" : "Ask Your Exam Doubt"}
+                {pickLang(lang, "Apna Exam Doubt Puchein", "Ask Your Exam Doubt", "तुमची परीक्षा शंका विचारा")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {lang === "hi"
-                  ? "Har jawab mein milega Saral Samajh + 3 Practice MCQs."
-                  : "Every answer includes crisp key points plus 3 practice MCQs."}
+                {pickLang(
+                  lang,
+                  "Sawaal likhein ya kitab/paper ki photo upload karein—milega step-by-step hal + 3 Practice MCQs.",
+                  "Type a doubt or upload a photo of a book/paper question—get a step-by-step solution + 3 MCQs.",
+                  "प्रश्न लिहा किंवा पुस्तक/पेपरचा फोटो अपलोड करा—मिळेल सोपे स्पष्टीकरण + 3 सराव प्रश्न."
+                )}
               </p>
               <div className="mt-5 grid gap-2 text-left">
                 {starters.map((q) => (
@@ -479,6 +555,13 @@ function ChatPage() {
                         : "border border-border bg-card text-foreground"
                     }`}
                   >
+                    {m.imageDataUrl && (
+                      <img
+                        src={m.imageDataUrl}
+                        alt="Uploaded question"
+                        className="mb-2 max-h-56 rounded-lg object-contain"
+                      />
+                    )}
                     {m.content}
                   </div>
                 </div>
@@ -486,7 +569,12 @@ function ChatPage() {
               {sending && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                  {lang === "hi" ? "AI Teacher jawab taiyar kar raha hai…" : "AI Teacher is preparing your answer…"}
+                  {pickLang(
+                    lang,
+                    "AI Teacher jawab taiyar kar raha hai…",
+                    "AI Teacher is preparing your answer…",
+                    "AI शिक्षक उत्तर तयार करत आहेत…"
+                  )}
                 </div>
               )}
               <div ref={bottomRef} />
@@ -501,21 +589,57 @@ function ChatPage() {
           }}
           className="border-t border-border bg-card p-3"
         >
+          {attachedImage && (
+            <div className="mx-auto mb-2 flex max-w-3xl items-center gap-2 rounded-xl border border-primary/30 bg-secondary/50 p-2">
+              <img src={attachedImage} alt="Selected question" className="h-14 w-14 rounded-lg object-cover" />
+              <p className="flex-1 text-xs font-medium text-foreground">
+                {pickLang(
+                  lang,
+                  "Photo jud gayi hai—Send dabayein ya sawaal likhein.",
+                  "Photo attached—tap Ask or add a note.",
+                  "फोटो जोडला आहे—विचारा दाबा किंवा प्रश्न लिहा."
+                )}
+              </p>
+              <Button type="button" variant="ghost" size="icon" onClick={() => setAttachedImage(null)} aria-label="Remove photo">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
           <div className="mx-auto flex max-w-3xl gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImagePick}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={sending}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label={pickLang(lang, "Photo upload karein", "Upload question photo", "प्रश्नाचा फोटो अपलोड करा")}
+              title={pickLang(lang, "Photo se doubt solve karein", "Solve doubt from photo", "फोटोवरून प्रश्न सोडवा")}
+              className="shrink-0"
+            >
+              <Camera className="h-4 w-4 text-primary" />
+            </Button>
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                lang === "hi"
-                  ? "Koi bhi UPSC, MPSC, SSC ya GK doubt likhein…"
-                  : "Type any UPSC, MPSC, SSC, or GK doubt…"
-              }
+              placeholder={pickLang(
+                lang,
+                "Sawaal likhein ya Camera icon se photo upload karein…",
+                "Type any doubt or upload a photo using the camera icon…",
+                "कोणतीही शंका लिहा किंवा कॅमेरा आयकॉनवरून फोटो अपलोड करा…"
+              )}
               disabled={sending}
               className="flex-1"
             />
-            <Button type="submit" disabled={sending || !input.trim()} className="gap-1.5">
+            <Button type="submit" disabled={sending || (!input.trim() && !attachedImage)} className="gap-1.5">
               <Send className="h-4 w-4" />
-              <span className="hidden sm:inline">{lang === "hi" ? "Puchein" : "Ask"}</span>
+              <span className="hidden sm:inline">{pickLang(lang, "Puchein", "Ask", "विचारा")}</span>
             </Button>
           </div>
         </form>

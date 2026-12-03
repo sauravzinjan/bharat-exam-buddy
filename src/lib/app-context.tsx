@@ -68,7 +68,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = window.localStorage.getItem(LANG_KEY);
-    if (saved === "en" || saved === "hi") setLangState(saved);
+    if (saved === "en" || saved === "hi" || saved === "mr") setLangState(saved);
   }, []);
 
   const setLang = useCallback((next: AppLang) => {
@@ -77,7 +77,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLang(lang === "hi" ? "en" : "hi");
+    setLang(lang === "hi" ? "mr" : lang === "mr" ? "en" : "hi");
   }, [lang, setLang]);
 
   const fetchProfile = useCallback(async (uid: string) => {

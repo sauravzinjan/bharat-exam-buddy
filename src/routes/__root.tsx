@@ -15,6 +15,7 @@ import { BookOpenCheck, Crown, Home, Languages, MessageSquareText, TrendingUp, U
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppProvider, useApp } from "@/lib/app-context";
+import { pickLang } from "@/lib/exam-data";
 import { ProPlanModal } from "@/components/ProPlanModal";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -85,6 +86,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#1D4ED8" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "SZ TestGuru" },
       { title: "SZ TestGuru AI — Sarkari Exam Taiyari" },
       { name: "description", content: "UPSC, MPSC, SSC, Railway aur Police Bharti ke liye AI PYQ Mock Tests aur AI Exam Teacher." },
       { property: "og:title", content: "SZ TestGuru AI — Sarkari Exam Taiyari" },
@@ -103,6 +107,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.json" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
     ],
   }),
@@ -143,7 +149,7 @@ function RootComponent() {
 }
 
 function AppShell({ children }: { children: ReactNode }) {
-  const { lang, toggleLang, user, profile, setProModalOpen } = useApp();
+  const { lang, setLang, user, profile, setProModalOpen } = useApp();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isActive = (path: string) => (path === "/" ? pathname === "/" : pathname.startsWith(path));
 
@@ -163,40 +169,56 @@ function AppShell({ children }: { children: ReactNode }) {
               to="/"
               className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${isActive("/") ? "bg-secondary text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
-              {lang === "hi" ? "Home" : "Home"}
+              {pickLang(lang, "Home", "Home", "होम")}
             </Link>
             <Link
               to="/mock-test"
               className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${isActive("/mock-test") ? "bg-secondary text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
-              {lang === "hi" ? "Mock Paper" : "Mock Test"}
+              {pickLang(lang, "Mock Paper", "Mock Test", "मॉक पेपर")}
             </Link>
             <Link
               to="/chat"
               className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${isActive("/chat") ? "bg-secondary text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
-              {lang === "hi" ? "AI Teacher" : "AI Teacher"}
+              {pickLang(lang, "AI Teacher", "AI Teacher", "AI शिक्षक")}
             </Link>
             <Link
               to="/progress"
               className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${isActive("/progress") ? "bg-secondary text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
-              {lang === "hi" ? "Progress" : "Progress"}
+              {pickLang(lang, "Progress", "Progress", "प्रगती")}
             </Link>
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={toggleLang}
-              className="h-8 gap-1 px-2.5 text-xs font-semibold"
-              aria-label="Toggle language"
+            <div
+              role="group"
+              aria-label="Select language"
+              className="inline-flex h-8 items-center rounded-md border border-input bg-background p-0.5 text-[11px] font-semibold"
             >
-              <Languages className="h-3.5 w-3.5 text-primary" />
-              {lang === "hi" ? "हिं / EN" : "EN / हिं"}
-            </Button>
+              <Languages className="mx-1 hidden h-3.5 w-3.5 text-primary sm:block" />
+              {(
+                [
+                  { code: "hi", label: "हिं" },
+                  { code: "mr", label: "मरा" },
+                  { code: "en", label: "EN" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => setLang(item.code)}
+                  className={`rounded px-1.5 py-1 transition-colors ${
+                    lang === item.code
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
 
             <Button
               type="button"
@@ -212,7 +234,7 @@ function AppShell({ children }: { children: ReactNode }) {
               <Button type="button" variant="secondary" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-semibold">
                 <User className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">
-                  {user ? (profile?.full_name || "Profile") : lang === "hi" ? "Login" : "Sign In"}
+                  {user ? (profile?.full_name || "Profile") : pickLang(lang, "Login", "Sign In", "लॉगिन")}
                 </span>
               </Button>
             </Link>
@@ -229,28 +251,28 @@ function AppShell({ children }: { children: ReactNode }) {
             className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive("/") ? "text-primary" : "text-muted-foreground"}`}
           >
             <Home className="h-4 w-4" />
-            <span>Home</span>
+            <span>{pickLang(lang, "Home", "Home", "होम")}</span>
           </Link>
           <Link
             to="/mock-test"
             className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive("/mock-test") ? "text-primary" : "text-muted-foreground"}`}
           >
             <BookOpenCheck className="h-4 w-4" />
-            <span>{lang === "hi" ? "Mock" : "Mock"}</span>
+            <span>{pickLang(lang, "Mock", "Mock", "मॉक")}</span>
           </Link>
           <Link
             to="/chat"
             className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive("/chat") ? "text-primary" : "text-muted-foreground"}`}
           >
             <MessageSquareText className="h-4 w-4" />
-            <span>AI Teacher</span>
+            <span>{pickLang(lang, "AI Teacher", "AI Teacher", "AI शिक्षक")}</span>
           </Link>
           <Link
             to="/progress"
             className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive("/progress") ? "text-primary" : "text-muted-foreground"}`}
           >
             <TrendingUp className="h-4 w-4" />
-            <span>Progress</span>
+            <span>{pickLang(lang, "Progress", "Progress", "प्रगती")}</span>
           </Link>
         </div>
       </nav>
