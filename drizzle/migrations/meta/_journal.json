@@ -8,6 +8,13 @@
       "when": 1796232493380,
       "tag": "0000_create_sz_testguru_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796373968477,
+      "tag": "0001_add_avatar_daily_mocks_and_test_leaderboard",
+      "breakpoints": true
     }
   ]
 }

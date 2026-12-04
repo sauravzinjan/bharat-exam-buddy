@@ -78,6 +78,46 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_mock_tests: {
+        Row: {
+          created_at: string
+          duration_minutes: number
+          exam_slug: string
+          id: string
+          max_marks: number
+          stage_code: string
+          test_date: string
+          test_number: number
+          title: string
+          total_questions: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          duration_minutes?: number
+          exam_slug: string
+          id?: string
+          max_marks?: number
+          stage_code: string
+          test_date?: string
+          test_number: number
+          title: string
+          total_questions?: number
+        }
+        Update: {
+          created_at?: string
+          duration_minutes?: number
+          exam_slug?: string
+          id?: string
+          max_marks?: number
+          stage_code?: string
+          test_date?: string
+          test_number?: number
+          title?: string
+          total_questions?: number
+        }
+        Relationships: []
+      }
       exam_attempts: {
         Row: {
           correct_count: number
@@ -133,8 +173,64 @@ export type Database = {
         }
         Relationships: []
       }
+      mock_test_submissions: {
+        Row: {
+          accuracy: number
+          avatar_url: string | null
+          created_at: string
+          exam_slug: string
+          id: string
+          max_marks: number
+          rushed_wrong_count: number
+          score: number
+          stage_code: string
+          student_name: string
+          test_date: string
+          test_key: string
+          test_number: number
+          user_id: string
+          weak_topic: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy?: number
+          avatar_url?: string | null
+          created_at?: string
+          exam_slug: string
+          id?: string
+          max_marks: number
+          rushed_wrong_count?: number
+          score: number
+          stage_code: string
+          student_name: string
+          test_date?: string
+          test_key: string
+          test_number?: number
+          user_id: string
+          weak_topic?: string | null
+        }
+        Update: {
+          accuracy?: number
+          avatar_url?: string | null
+          created_at?: string
+          exam_slug?: string
+          id?: string
+          max_marks?: number
+          rushed_wrong_count?: number
+          score?: number
+          stage_code?: string
+          student_name?: string
+          test_date?: string
+          test_key?: string
+          test_number?: number
+          user_id?: string
+          weak_topic?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          avatar_url: string | null
           created_at: string
           full_name: string
           id: string
@@ -145,6 +241,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           full_name?: string
           id: string
@@ -154,6 +251,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           full_name?: string
           id?: string

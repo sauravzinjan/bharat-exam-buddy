@@ -9,6 +9,7 @@ export interface StudentProfile {
   target_exam: string;
   preferred_language: string;
   is_pro: boolean;
+  avatar_url?: string | null;
 }
 
 export interface LocalExamAttempt {
@@ -83,7 +84,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchProfile = useCallback(async (uid: string) => {
     const { data } = await supabase
       .from("profiles")
-      .select("id, full_name, target_exam, preferred_language, is_pro")
+      .select("id, full_name, target_exam, preferred_language, is_pro, avatar_url")
       .eq("id", uid)
       .maybeSingle();
     if (data) setProfile(data);

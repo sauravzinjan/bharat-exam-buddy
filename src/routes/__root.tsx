@@ -10,16 +10,16 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { BookOpenCheck, Crown, Home, Languages, MessageSquareText, TrendingUp, User } from "lucide-react";
+import { BookOpenCheck, Home, Languages, MessageSquareText, Sparkles, TrendingUp } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppProvider, useApp } from "@/lib/app-context";
 import { pickLang } from "@/lib/exam-data";
-import { ProPlanModal } from "@/components/ProPlanModal";
+import { AuthGateCard } from "@/components/AuthGateCard";
+import { StudentAvatar } from "@/components/StudentAvatar";
 import { Toaster } from "@/components/ui/sonner";
-import { Button } from "@/components/ui/button";
-import logoUrl from "@/assets/logo-concept-2.png";
+import szLogoAsset from "@/assets/sz-logo-circular.png.asset.json";
 
 function NotFoundComponent() {
   return (
@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#1D4ED8" },
+      { name: "theme-color", content: "#0B0B0D" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "SZ TestGuru" },
       { title: "SZ TestGuru AI — Sarkari Exam Taiyari" },
@@ -141,7 +141,6 @@ function RootComponent() {
         <AppShell>
           <Outlet />
         </AppShell>
-        <ProPlanModal />
         <Toaster position="top-center" richColors />
       </AppProvider>
     </QueryClientProvider>
@@ -149,19 +148,27 @@ function RootComponent() {
 }
 
 function AppShell({ children }: { children: ReactNode }) {
-  const { lang, setLang, user, profile, setProModalOpen } = useApp();
+  const { lang, setLang, user, profile, authLoading } = useApp();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isActive = (path: string) => (path === "/" ? pathname === "/" : pathname.startsWith(path));
+
+  const isPublicAuthPath = pathname === "/auth" || pathname === "/reset-password";
+  if (!authLoading && !user && !isPublicAuthPath) {
+    return <AuthGateCard />;
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2">
-            <img src={logoUrl} alt="SZ TestGuru AI" width={34} height={34} className="h-8 w-8 rounded-full object-contain" />
-            <span className="font-display text-base font-bold tracking-tight text-primary sm:text-lg">
-              SZ TestGuru AI
-            </span>
+          <Link to="/" aria-label="Home" className="flex items-center">
+            <img
+              src={szLogoAsset.url}
+              alt="SZ TestGuru AI"
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-full border border-primary/60 object-cover"
+            />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
@@ -220,23 +227,17 @@ function AppShell({ children }: { children: ReactNode }) {
               ))}
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setProModalOpen(true)}
-              className="h-8 gap-1 px-2.5 text-xs font-semibold"
-            >
-              <Crown className="h-3.5 w-3.5" />
-              <span>Pro ₹99</span>
-            </Button>
+            <span className="inline-flex h-8 items-center gap-1 rounded-full border border-primary/60 bg-primary/15 px-2.5 text-[11px] font-semibold text-primary">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">100% Free for All Students</span>
+              <span className="sm:hidden">100% Free</span>
+            </span>
 
-            <Link to="/auth">
-              <Button type="button" variant="secondary" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-semibold">
-                <User className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">
-                  {user ? (profile?.full_name || "Profile") : pickLang(lang, "Login", "Sign In", "लॉगिन")}
-                </span>
-              </Button>
+            <Link to="/auth" aria-label="Student Profile" className="flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 p-0.5 pr-2 text-xs font-semibold text-foreground hover:border-primary/60">
+              <StudentAvatar name={profile?.full_name || user?.email} avatarUrl={profile?.avatar_url} size="sm" />
+              <span className="hidden max-w-[90px] truncate sm:inline">
+                {profile?.full_name || pickLang(lang, "Profile", "Profile", "प्रोफाइल")}
+              </span>
             </Link>
           </div>
         </div>
