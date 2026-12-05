@@ -17,6 +17,7 @@ import { Route as MockTestRouteImport } from './routes/mock-test'
 import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as QuickQuizRouteImport } from './routes/quick-quiz'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ExamsSlugRouteImport } from './routes/exams.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +59,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExamsSlugRoute = ExamsSlugRouteImport.update({
+  id: '/exams/$slug',
+  path: '/exams/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/progress': typeof ProgressRoute
   '/quick-quiz': typeof QuickQuizRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/exams/$slug': typeof ExamsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByTo {
   '/progress': typeof ProgressRoute
   '/quick-quiz': typeof QuickQuizRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/exams/$slug': typeof ExamsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +97,7 @@ export interface FileRoutesById {
   '/progress': typeof ProgressRoute
   '/quick-quiz': typeof QuickQuizRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/exams/$slug': typeof ExamsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
     | '/progress'
     | '/quick-quiz'
     | '/reset-password'
+    | '/exams/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +121,7 @@ export interface FileRouteTypes {
     | '/progress'
     | '/quick-quiz'
     | '/reset-password'
+    | '/exams/$slug'
   id:
     | '__root__'
     | '/'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '/progress'
     | '/quick-quiz'
     | '/reset-password'
+    | '/exams/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +144,7 @@ export interface RootRouteChildren {
   ProgressRoute: typeof ProgressRoute
   QuickQuizRoute: typeof QuickQuizRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ExamsSlugRoute: typeof ExamsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/exams/$slug': {
+      id: '/exams/$slug'
+      path: '/exams/$slug'
+      fullPath: '/exams/$slug'
+      preLoaderRoute: typeof ExamsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +224,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProgressRoute: ProgressRoute,
   QuickQuizRoute: QuickQuizRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ExamsSlugRoute: ExamsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
