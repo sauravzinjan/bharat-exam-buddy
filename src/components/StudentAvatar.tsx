@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface StudentAvatarProps {
-  name?: string | null;
-  avatarUrl?: string | null;
+  name?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
   size?: "sm" | "md" | "lg";
   className?: string;
 }
