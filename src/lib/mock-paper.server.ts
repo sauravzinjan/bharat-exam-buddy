@@ -38,7 +38,7 @@ Do not repeat these earlier questions: ${JSON.stringify(input.exclude)}`,
     progress();
     if (event.type === "response.output_text.delta") text += event.delta;
     if (event.type === "response.completed") completed = true;
-    if (event.type === "response.failed" || event.type === "response.incomplete" || event.type === "response.refusal.delta") {
+    if (event.type === "response.incomplete" || event.type === "response.refusal.delta") {
       throw new Error(`Mock generation ended: ${event.type}`);
     }
   }
