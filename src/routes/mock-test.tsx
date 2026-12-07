@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -24,10 +24,19 @@ import {
   type ExamResultSummary,
 } from "@/lib/exam-data";
 import { useApp } from "@/lib/app-context";
-import { generateMockPaperFn } from "@/lib/ai.functions";
+import { loadQuestionBankFn } from "@/lib/question-bank.functions";
+import { requestMockBatch } from "@/lib/mock-paper-client";
+import { prepareSequentialPaper, resolveMock } from "@/lib/mock-paper";
+import { EXAM_CATALOG } from "@/lib/exam-catalog";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/mock-test")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...(typeof search["exam"] === "string" ? { exam: search["exam"] } : {}),
+    ...(typeof search["stage"] === "string" ? { stage: search["stage"] } : {}),
+    ...(Number.isInteger(Number(search["test"])) ? { test: Number(search["test"]) } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Full-Length PYQ Mock Paper — SZ TestGuru AI" },
@@ -51,9 +60,18 @@ function formatTime(seconds: number) {
 
 function MockTestPage() {
   const { lang, saveAttempt } = useApp();
-  const generatePaper = useServerFn(generateMockPaperFn);
+  const loadBank = useServerFn(loadQuestionBankFn);
+  const search = Route.useSearch();
+  const initialExam = EXAM_CATALOG.find((e) => e.slug === search.exam);
+  const generationRun = useRef(0);
+  const generationBusy = useRef(false);
+  useEffect(() => () => { generationRun.current++; }, []);
 
-  const [selectedCode, setSelectedCode] = useState<string>(EXAM_PATTERNS[0]!.code);
+  const [selectedCode, setSelectedCode] = useState<string>(initialExam?.examCode ?? "UPSC_GS1");
+  const [stageCode, setStageCode] = useState(search.stage ?? "");
+  const [paperTarget, setPaperTarget] = useState(100);
+  const [loadingNote, setLoadingNote] = useState("");
+  const [loadedCount, setLoadedCount] = useState(0);
   const [stage, setStage] = useState<"select" | "exam" | "result">("select");
   const [generating, setGenerating] = useState(false);
   const [questions, setQuestions] = useState<ExamQuestion[]>(SAMPLE_QUESTIONS);
@@ -65,10 +83,22 @@ function MockTestPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [result, setResult] = useState<ExamResultSummary | null>(null);
 
-  const pattern: ExamPattern = useMemo(
-    () => EXAM_PATTERNS.find((e) => e.code === selectedCode) ?? EXAM_PATTERNS[0]!,
-    [selectedCode]
-  );
+  const selectedExam = EXAM_CATALOG.find((e) => e.examCode === selectedCode);
+  const mcqStages = selectedExam?.stages.filter((s) => s.type === "mcq") ?? [];
+  const selectedStage = mcqStages.find((s) => s.code === stageCode) ?? mcqStages[0];
+  const pattern: ExamPattern = useMemo(() => {
+    const base = EXAM_PATTERNS.find((e) => e.code === selectedCode) ?? EXAM_PATTERNS[0];
+    if (!base) throw new Error("No exam patterns configured");
+    if (!selectedStage) return base;
+    return {
+      ...base, code: selectedCode,
+      name: selectedStage.labelEn, nameHi: selectedStage.labelHi, nameMr: selectedStage.labelMr,
+      totalQuestions: selectedStage.totalQuestions, maxMarks: selectedStage.maxMarks,
+      marksPerQuestion: selectedStage.marksPerQuestion, negativeMarks: selectedStage.negativeMarks,
+      negativeLabel: selectedStage.negativeLabel, negativeLabelHi: selectedStage.negativeLabel,
+      negativeLabelMr: selectedStage.negativeLabel, durationMinutes: selectedStage.durationMinutes,
+    };
+  }, [selectedCode, selectedStage]);
 
   useEffect(() => {
     if (stage !== "exam") return;
@@ -91,9 +121,10 @@ function MockTestPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secondsLeft, stage]);
 
-  function startExam(qs: ExamQuestion[]) {
+  function startExam(qs: ExamQuestion[], target = qs.length) {
     const durationSec = pattern.durationMinutes * 60;
     setQuestions(qs);
+    setPaperTarget(target);
     setAnswers({});
     setMarked({});
     setCurrentIdx(0);
@@ -105,36 +136,65 @@ function MockTestPage() {
   }
 
   async function handleStartAiPaper() {
+    if (generationBusy.current) return;
+    generationBusy.current = true;
+    const run = ++generationRun.current;
+    const active = () => generationRun.current === run;
     setGenerating(true);
+    setLoadedCount(0);
+    setLoadingNote("");
+    let started = false;
+    let backup: ExamQuestion[] = [];
     try {
-      const res = await generatePaper({ data: { examCode: pattern.code, count: 10 } });
-      if (!res.questions.length) throw new Error("Empty paper");
-      toast.success(
-        pickLang(
-          lang,
-          `${pattern.name} ke liye naya AI PYQ paper taiyar hai!`,
-          `Fresh AI PYQ paper ready for ${pattern.name}!`,
-          `${pattern.nameMr} साठी नवीन AI PYQ पेपर तयार आहे!`
-        )
-      );
-      startExam(res.questions);
+      const input = { examCode: selectedCode, ...(selectedStage ? { stageCode: selectedStage.code } : {}) };
+      const mock = resolveMock(input.examCode, input.stageCode);
+      try { backup = (await loadBank({ data: input })).questions; } catch { /* AI remains available when bank reads fail. */ }
+      const outcome = await prepareSequentialPaper({
+        target: mock.totalQuestions, backup, active,
+        wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+        generate: (count, batchIndex, previous) => requestMockBatch({
+          ...input, count, batchIndex, exclude: previous.map((q) => q.questionEn),
+        }),
+        update: (qs, source, persisted) => {
+          if (!active()) return;
+          setLoadedCount(qs.length);
+          if (!started && qs.length >= Math.min(15, mock.totalQuestions)) {
+            startExam(qs, mock.totalQuestions);
+            started = true;
+          } else if (started) {
+            setQuestions(qs);
+          }
+          if (source === "bank" && qs.length === mock.totalQuestions) {
+            setLoadingNote(pickLang(lang, "Saved question bank se poora paper taiyar hai.", "Full paper ready from the saved question bank.", "जतन केलेल्या प्रश्नसंचातून संपूर्ण पेपर तयार आहे."));
+          } else if (!persisted) {
+            setLoadingNote(pickLang(lang, "Sawaal taiyar hain; abhi backup mein save nahi ho sake.", "Questions are ready, but could not be saved to the backup.", "प्रश्न तयार आहेत; सध्या बॅकअपमध्ये जतन झाले नाहीत."));
+          }
+        },
+      });
+      if (active() && !outcome.complete) {
+        setLoadingNote(pickLang(lang,
+          `Abhi ${outcome.questions.length}/${mock.totalQuestions} alag sawaal uplabdh hain. Poore backup ke liye aur saved sawaal chahiye; koi sawaal repeat nahi kiya gaya.`,
+          `${outcome.questions.length}/${mock.totalQuestions} unique questions are available. More saved questions are needed for a complete backup; none have been repeated.`,
+          `सध्या ${outcome.questions.length}/${mock.totalQuestions} वेगळे प्रश्न उपलब्ध आहेत. पूर्ण बॅकअपसाठी आणखी प्रश्न आवश्यक आहेत; प्रश्नांची पुनरावृत्ती केलेली नाही.`));
+      }
     } catch {
-      toast.error(
-        pickLang(
-          lang,
-          "AI paper banane mein samasya aayi. Demo PYQ paper se shuru kar rahe hain.",
-          "Could not generate AI paper right now. Starting with sample PYQs.",
-          "AI पेपर तयार करताना अडचण आली. डेमो PYQ पेपरने सुरुवात करत आहोत."
-        )
-      );
-      startExam(SAMPLE_QUESTIONS);
+      if (active()) setLoadingNote(pickLang(lang, "Paper abhi uplabdh nahi hai. Dobara koshish karein.", "Paper is not available yet. Please try again.", "पेपर सध्या उपलब्ध नाही. पुन्हा प्रयत्न करा."));
     } finally {
-      setGenerating(false);
+      generationBusy.current = false;
+      if (active()) setGenerating(false);
     }
   }
 
   function handleSubmit() {
-    const summary = calculateExamResult(questions, answers, pattern);
+    generationRun.current++;
+    setGenerating(false);
+    const calculated = calculateExamResult(questions, answers, pattern);
+    const summary = {
+      ...calculated,
+      totalQuestions: paperTarget,
+      unansweredCount: calculated.unansweredCount + paperTarget - questions.length,
+      maxMarks: paperTarget * pattern.marksPerQuestion,
+    };
     setResult(summary);
     setStage("result");
     saveAttempt({
@@ -175,7 +235,8 @@ function MockTestPage() {
               <button
                 key={ex.code}
                 type="button"
-                onClick={() => setSelectedCode(ex.code)}
+                onClick={() => { setSelectedCode(ex.code); setStageCode(""); }}
+                disabled={generating}
                 className={`rounded-2xl border p-4 text-left transition-all ${
                   selected
                     ? "border-primary bg-secondary/70 ring-2 ring-primary/20"
@@ -198,6 +259,17 @@ function MockTestPage() {
           })}
         </div>
 
+        {mcqStages.length > 1 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {mcqStages.map((s) => <Button key={s.code} variant={s.code === selectedStage?.code ? "default" : "outline"} disabled={generating} onClick={() => setStageCode(s.code)} className="h-auto whitespace-normal text-left">
+              {pickLang(lang, s.labelHi, s.labelEn, s.labelMr)}
+            </Button>)}
+          </div>
+        )}
+        {(generating || loadingNote) && <div className="mt-4 space-y-2" aria-live="polite">
+          {generating && <><p className="text-sm text-muted-foreground">{pickLang(lang, `${pattern.totalQuestions} PYQ-level sawaal taiyar ho rahe hain… ${loadedCount}/${pattern.totalQuestions}`, `Preparing ${pattern.totalQuestions} PYQ-level questions… ${loadedCount}/${pattern.totalQuestions}`, `${pattern.totalQuestions} PYQ स्तराचे प्रश्न तयार होत आहेत… ${loadedCount}/${pattern.totalQuestions}`)}</p><Progress value={loadedCount / pattern.totalQuestions * 100} /></>}
+          {loadingNote && <p className="text-sm text-muted-foreground">{loadingNote}</p>}
+        </div>}
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-base font-bold text-foreground">{pickLang(lang, pattern.nameHi, pattern.name, pattern.nameMr)}</h3>
@@ -235,7 +307,7 @@ function MockTestPage() {
                 {lang === "hi" ? "Test Result & Scorecard" : "Test Result & Scorecard"}
               </h1>
             </div>
-            <Button variant="outline" onClick={() => setStage("select")} className="gap-1.5">
+            <Button variant="outline" onClick={() => { generationRun.current++; setStage("select"); setLoadingNote(""); }} className="gap-1.5">
               <RotateCcw className="h-4 w-4" />
               {lang === "hi" ? "Naya Test Dein" : "Take Another Test"}
             </Button>
@@ -334,7 +406,8 @@ function MockTestPage() {
     );
   }
 
-  const currentQ = questions[currentIdx]!;
+  const currentQ = questions[currentIdx];
+  if (!currentQ) return null;
   const currentOpts = pickLang(lang, currentQ.optionsHi, currentQ.optionsEn, currentQ.optionsMr);
   const answeredCount = Object.keys(answers).length;
   const markedCount = Object.values(marked).filter(Boolean).length;
@@ -345,7 +418,7 @@ function MockTestPage() {
         <div>
           <p className="text-xs font-bold text-primary">{pattern.name}</p>
           <p className="text-[11px] text-muted-foreground">
-            Q {currentIdx + 1} / {questions.length} • {currentQ.subject}
+            Q {currentIdx + 1} / {paperTarget} • {currentQ.subject}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -355,14 +428,18 @@ function MockTestPage() {
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => setPaletteOpen((o) => !o)} className="h-8 gap-1 lg:hidden">
             <Grid3X3 className="h-3.5 w-3.5" />
-            <span>{answeredCount}/{questions.length}</span>
+            <span>{answeredCount}/{paperTarget}</span>
           </Button>
-          <Button type="button" size="sm" onClick={handleSubmit} className="h-8 font-semibold">
+          <Button type="button" size="sm" onClick={handleSubmit} disabled={questions.length < paperTarget} className="h-8 font-semibold">
             {lang === "hi" ? "Submit Test" : "Submit Test"}
           </Button>
         </div>
       </div>
 
+      {(generating || loadingNote) && <div className="mt-3 space-y-2" aria-live="polite">
+        {generating && <><p className="text-xs text-muted-foreground">{pickLang(lang, `Sawaal load ho rahe hain: ${questions.length}/${paperTarget}`, `Preparing questions: ${questions.length}/${paperTarget}`, `प्रश्न तयार होत आहेत: ${questions.length}/${paperTarget}`)}</p><Progress value={questions.length / paperTarget * 100} /></>}
+        {loadingNote && <p className="text-xs text-muted-foreground">{loadingNote}</p>}
+      </div>}
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_280px]">
         <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -450,8 +527,8 @@ function MockTestPage() {
                   {lang === "hi" ? "Save & Next" : "Save & Next"}
                 </Button>
               ) : (
-                <Button type="button" size="sm" onClick={handleSubmit}>
-                  {lang === "hi" ? "Submit Paper" : "Submit Paper"}
+                <Button type="button" size="sm" onClick={handleSubmit} disabled={questions.length < paperTarget}>
+                  {questions.length < paperTarget ? pickLang(lang, "Baaki sawaal taiyar ho rahe hain", "Waiting for remaining questions", "उर्वरित प्रश्नांची प्रतीक्षा") : pickLang(lang, "Submit Paper", "Submit Paper", "पेपर सबमिट करा")}
                 </Button>
               )}
             </div>
@@ -470,15 +547,16 @@ function MockTestPage() {
               <span className="h-2.5 w-2.5 rounded-full bg-warning" /> {lang === "hi" ? "Review" : "Review"} ({markedCount})
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" /> {lang === "hi" ? "Left" : "Left"} ({questions.length - answeredCount})
+              <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" /> {lang === "hi" ? "Left" : "Left"} ({paperTarget - answeredCount})
             </span>
           </div>
 
           <div className="mt-4 grid grid-cols-5 gap-2">
-            {questions.map((q, idx) => {
+            {Array.from({ length: paperTarget }, (_, idx) => {
+              const q = questions[idx];
               const isCurrent = idx === currentIdx;
-              const isAnswered = answers[q.id] !== undefined;
-              const isMarked = Boolean(marked[q.id]);
+              const isAnswered = q ? answers[q.id] !== undefined : false;
+              const isMarked = q ? Boolean(marked[q.id]) : false;
               const tone = isMarked
                 ? "bg-warning text-warning-foreground"
                 : isAnswered
@@ -486,13 +564,15 @@ function MockTestPage() {
                   : "bg-muted text-muted-foreground";
               return (
                 <button
-                  key={q.id}
+                  key={q?.id ?? `pending-${idx}`}
                   type="button"
+                  disabled={!q}
+                  aria-label={`Question ${idx + 1}${q ? "" : " pending"}`}
                   onClick={() => {
                     setCurrentIdx(idx);
                     setPaletteOpen(false);
                   }}
-                  className={`flex h-9 items-center justify-center rounded-lg text-xs font-bold transition-all ${tone} ${
+                  className={`flex h-9 items-center justify-center rounded-lg text-xs font-bold transition-all disabled:opacity-40 ${tone} ${
                     isCurrent ? "ring-2 ring-primary ring-offset-2" : ""
                   }`}
                 >

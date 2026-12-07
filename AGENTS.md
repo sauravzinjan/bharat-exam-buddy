@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Mock generation reliability
+- Mock AI uses an authenticated same-origin streaming server route; keep shared validation and sequencing in the browser-safe mock-paper module, and SDK/persistence in the dynamically loaded server helper, so long reasoning streams do not cross RPC serialization boundaries.
+- The question bank is publicly readable practice material with trusted-server-only writes after model output validation; match exam and GS/CSAT stage and deduplicate normalized question text so backup never silently repeats or mixes stages.
+- Drain each inference once and never automatically retry ambiguous/failed outcomes; the browser sequences batches with a post-completion gap and falls back to stored questions, because replay can spend credits twice.

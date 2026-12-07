@@ -262,6 +262,37 @@ export type Database = {
         }
         Relationships: []
       }
+      question_bank: {
+        Row: {
+          created_at: string
+          exam_code: string
+          fingerprint: string
+          id: string
+          question: NonNullable<Json>
+          source: string
+          stage_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exam_code: string
+          fingerprint: string
+          id?: string
+          question: NonNullable<Json>
+          source?: string
+          stage_code: string
+        }
+        Update: {
+          created_at?: string
+          exam_code?: string
+          fingerprint?: string
+          id?: string
+          question?: NonNullable<Json>
+          source?: string
+          stage_code?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

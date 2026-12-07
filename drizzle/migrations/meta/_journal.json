@@ -15,6 +15,13 @@
       "when": 1796373968477,
       "tag": "0001_add_avatar_daily_mocks_and_test_leaderboard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796632057177,
+      "tag": "0002_create_mock_question_bank",
+      "breakpoints": true
     }
   ]
 }
