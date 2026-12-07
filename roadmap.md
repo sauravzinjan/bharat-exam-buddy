@@ -10,3 +10,8 @@
 - [ ] Polished CBT Mock Test UI (`/mock-test`) with 1–100 / 1–80 palette, Next/Previous, live 2-hour timer, exact scorecard (Attempted, Correct, Wrong, Negative Marks, Final Net Score), Official Book Proof, Mistake DNA, and Test-Specific Photo Rank Card + Share Result
 - [ ] Official Book Proof in `/chat` AI Exam Teacher
 - [ ] Verify build OK and commit changes
+## Current request — mock paper reliability
+- [ ] Diagnose mock generation using server and gateway logs
+- [ ] Sequential 15-question batches with a 2-second gap, GS 100 / CSAT 80, first-batch start
+- [ ] Validated persistent question bank and exam/stage-matched fallback without repeated fake questions
+- [ ] Run regression tests and authenticated mock flow; inspect build signal and commit
